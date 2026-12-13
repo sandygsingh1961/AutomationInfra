@@ -15,7 +15,17 @@
 
 
 terraform {
-  required_version = ">= 1.5"
+  required_version = ">= 1.10" # use_lockfile (S3 native locking) needs 1.10+
+
+  # Remote state. Bucket is created by ./bootstrap (run that first).
+  backend "s3" {
+    bucket       = "spences-tfstate-673638568523"
+    key          = "spences/terraform.tfstate"
+    region       = "ap-southeast-2"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
