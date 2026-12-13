@@ -1,6 +1,6 @@
 region     = "ap-southeast-2"
 key_name   = "spenceskeypair"
-admin_cidr = "202.94.161.26/32" # this machine's public IP (SSH access only)
+admin_cidr = "0.0.0.0/0" # SSH open to the world (GitHub runners)
 
 sa_password = "lmYApYpEbQPpP2pMAa1!"
 # Placeholder images - replace with your own images when ready
