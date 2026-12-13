@@ -1,0 +1,53 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  # Secrets needed: AWS_DEPLOY_ROLE_ARN (terraform output github_deploy_role_arn),
+  #                 WEB_SG_ID (terraform output web_sg_id), EC2_HOST (54.66.186.253),
+  #                 EC2_SSH_KEY (contents of spenceskeypair.pem)
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Open port 22 for this runner
+        run: |
+          RUNNER_IP=$(curl -s https://checkip.amazonaws.com)
+          echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
+          aws ec2 authorize-security-group-ingress --group-id "${{ secrets.WEB_SG_ID }}" \
+            --protocol tcp --port 22 --cidr "$RUNNER_IP/32"
+          for i in $(seq 1 12); do
+            timeout 5 bash -c "</dev/tcp/${{ secrets.EC2_HOST }}/22" && exit 0
+            sleep 5
+          done
+          echo "Cannot reach EC2_HOST on port 22" >&2; exit 1
+
+      - name: Deploy over SSH
+        run: |
+          install -m 600 /dev/null key.pem
+          echo "${{ secrets.EC2_SSH_KEY }}" > key.pem
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@${{ secrets.EC2_HOST }} \
+            'sudo docker ps'   # TODO: replace with your real deploy commands
+
+      - name: Close port 22
+        if: always()
+        run: |
+          rm -f key.pem
+          [ -n "$RUNNER_IP" ] && aws ec2 revoke-security-group-ingress \
+            --group-id "${{ secrets.WEB_SG_ID }}" --protocol tcp --port 22 --cidr "$RUNNER_IP/32" || true
