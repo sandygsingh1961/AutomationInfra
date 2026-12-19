@@ -23,7 +23,12 @@ resource "aws_iam_role" "github_deploy" {
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
-        StringLike   = { "token.actions.githubusercontent.com:sub" = ["repo:${var.github_repo}:*", "repo:sandygsingh1961/SpencesAPI:environment:production"] }
+        StringLike = { "token.actions.githubusercontent.com:sub" = [
+          "repo:${var.github_repo}:*",
+          "repo:sandygsingh1961@156407526/AutomationInfra@*:*",
+          "repo:sandygsingh1961/SpencesAPI:environment:production",
+          "repo:sandygsingh1961@156407526/SpencesAPI@1495521151:environment:production",
+        ] }
       }
     }]
   })
